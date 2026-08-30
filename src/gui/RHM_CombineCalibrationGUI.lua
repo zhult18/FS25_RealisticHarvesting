@@ -765,7 +765,6 @@ function RHMCombineCalibrationGUI:draw()
             {bit = 1,  key = "rhm_upgrade_concave",    fallback = "Concave Kit"},
             {bit = 2,  key = "rhm_upgrade_fan",        fallback = "Fan Assembly"},
             {bit = 4,  key = "rhm_upgrade_feeder",     fallback = "Feeder House"},
-            {bit = 8,  key = "rhm_upgrade_tank",       fallback = "Tank Extension"},
             {bit = 16, key = "rhm_upgrade_sieve",      fallback = "Sieve Pack"},
             {bit = 32, key = "rhm_upgrade_stoneguard", fallback = "Stone Guard"},
         }

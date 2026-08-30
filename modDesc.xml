@@ -1236,20 +1236,6 @@ Funkciók:
             <hu>Erősített Terítőszalag</hu>
         </text>
 
-        <text name="rhm_upgrade_tank">
-            <en>Tank Extension</en>
-            <de>Kornerweiterung</de>
-            <fr>Extension Trémie</fr>
-            <pl>Rozszerzenie Zbiornika</pl>
-            <es>Extensión de Tolva</es>
-            <it>Estensione Tramoggia</it>
-            <cz>Rozšíření Zásobníku</cz>
-            <br>Extensão do Tanque</br>
-            <uk>Розширення Бункера</uk>
-            <ru>Расширение бункера</ru>
-            <hu>Tartálybővítés</hu>
-        </text>
-
         <text name="rhm_upgrade_sieve">
             <en>Sieve Pack</en>
             <de>Siebpaket</de>

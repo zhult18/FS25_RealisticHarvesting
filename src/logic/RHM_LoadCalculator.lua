@@ -68,7 +68,6 @@ function RHM_LoadCalculator.new(modDirectory)
     --     Bit 0 (1)  = Concave Upgrade Kit    — −12% crop resistance factor
     --     Bit 1 (2)  = High-Capacity Fan       — −15% calibration loss from over-speed fan
     --     Bit 2 (4)  = Reinforced Feeder House — longer jam threshold (in rhm_Combine)
-    --     Bit 3 (8)  = Grain Tank Extension    — fill-penalty threshold raised 0.80→0.90
     --     Bit 4 (16) = Moisture-Resistant Sieve — moistureLimit raised by +3 %
     --     Bit 5 (32) = Stone Guard             — forward-compatible placeholder
     -- UA: Бітова маска апаратних оновлень (встановлюється з rhm_Combine.onLoad через конфігурацію магазину).
@@ -629,11 +628,8 @@ function RHM_LoadCalculator:calculateEngineLoad(vehicle)
     local machineTypeForFill = self.combineMemory and self.combineMemory.machineType or "grain"
     if machineTypeForFill ~= "forage" and type(vehicle.getCombineFillLevelPercentage) == "function" then
         local fillPct = vehicle:getCombineFillLevelPercentage() or 0
-        -- EN: GRAIN TANK EXTENSION KIT raises the threshold from 80% to 90% (larger effective capacity).
-        -- UA: КИТ РОЗШИРЕННЯ БУНКЕРА підвищує поріг з 80% до 90%.
-        local fillThreshold = (self.upgrades ~= nil and bit.band(self.upgrades, 8) ~= 0) and 0.90 or 0.80
-        if fillPct > fillThreshold then
-            rawAvgMass = rawAvgMass * (1.0 + (fillPct - fillThreshold) * 0.40)  -- max +8% at 100%
+        if fillPct > 0.80 then
+            rawAvgMass = rawAvgMass * (1.0 + (fillPct - 0.80) * 0.40)  -- max +8% at 100%
         end
     end
 

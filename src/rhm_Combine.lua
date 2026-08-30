@@ -255,7 +255,7 @@ function rhm_Combine:onLoad(savegame)
 
     -- EN: Read the hardware upgrade bitmask from the shop configuration.
     --     Bit 0 (1)  = Concave Upgrade Kit    Bit 1 (2)  = High-Capacity Fan
-    --     Bit 2 (4)  = Reinforced Feeder House Bit 3 (8)  = Grain Tank Extension Kit
+    --     Bit 2 (4)  = Reinforced Feeder House
     --     Bit 4 (16) = Moisture-Resistant Sieve Bit 5 (32) = Stone Guard
     -- UA: Зчитуємо бітову маску апаратних оновлень з конфігурації магазину.
     local upgradeMask = 0
