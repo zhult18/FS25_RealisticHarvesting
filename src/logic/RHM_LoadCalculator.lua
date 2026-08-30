@@ -59,6 +59,11 @@ function RHM_LoadCalculator.new(modDirectory)
     self.currentCrop = nil    -- EN: Current crop for loss calc / UA: Поточна культура для розрахунку втрат
     
     self.debug = false  -- EN: Kept for compatibility, unused / UA: Залишено для сумісності, не використовується
+
+    -- EN: Lateral tilt in degrees (updated each calc tick; used for slope-loss calculation).
+    -- UA: Боковий нахил у градусах (оновлюється щотік; використовується для розрахунку втрат на схилах).
+    self.lateralTiltDeg = 0
+
     rhm_log("RHM [RHM_LoadCalculator]: RHM: RHM_LoadCalculator initialized")
     
     return self
@@ -588,7 +593,28 @@ function RHM_LoadCalculator:calculateEngineLoad(vehicle)
     -- EN: Uses accumulatedMass over the target distance/time / UA: Використовуємо accumulatedMass
     local safeTime = math.max(100, self.currentTime) -- Protect against division by zero
     local rawAvgMass = (self.loadAccumulatedMass or 0) * (1000 / safeTime) * cropFactor * moistureFactor
-    
+
+    -- EN: GRAIN TANK FILL LEVEL PENALTY: A fuller tank means more weight to carry and auger power draw.
+    --     +3% at 80% full, scaling linearly to +8% at 100% full. Forage machines are exempt
+    --     (they have no tank — crop goes directly to the trailer).
+    -- UA: ШТРАФ ЗА РІВЕНЬ БУНКЕРА: Важчий бункер = більше навантаження на двигун і шнек вивантаження.
+    --     +3% при 80% повному, лінійно до +8% при 100%. Силосні комбайни звільнені (врожай іде у причеп).
+    local machineTypeForFill = self.combineMemory and self.combineMemory.machineType or "grain"
+    if machineTypeForFill ~= "forage" and type(vehicle.getCombineFillLevelPercentage) == "function" then
+        local fillPct = vehicle:getCombineFillLevelPercentage() or 0
+        if fillPct > 0.80 then
+            rawAvgMass = rawAvgMass * (1.0 + (fillPct - 0.80) * 0.40)  -- max +8% at 100%
+        end
+    end
+
+    -- EN: LATERAL TILT: Store combine roll angle so calculateTotalCropLoss can apply slope losses.
+    -- UA: БОКОВИЙ НАХИЛ: Зберігаємо кут крену комбайна щоб calculateTotalCropLoss міг застосовувати втрати на схилах.
+    local vNode = vehicle.components and vehicle.components[1] and vehicle.components[1].node
+    if vNode then
+        local _, _, rz = getRotation(vNode)
+        self.lateralTiltDeg = math.abs(rz) * (180 / math.pi)
+    end
+
     -- ADAPTIVE SMOOTHING
     local loadRatio = self.currentAvgMass / math.max(0.01, self.basePerfMass)
     local smoothFactor = 0.3 + 0.4 * math.min(1.0, loadRatio)
@@ -790,9 +816,28 @@ function RHM_LoadCalculator:calculateTotalCropLoss()
         self.cropLoss = 0
         return 0
     end
+    -- EN: NO-BUNKER EXEMPTION: Root harvesters without a grain tank (direct-elevator machines)
+    --     don't physically retain grain, so "losing" grain is meaningless for them.
+    -- UA: ЗВІЛЬНЕННЯ БЕЗ БУНКЕРА: Коренеплодні комбайни без зернового бункера не втримують зерно фізично.
+    if self.combineMemory and self.combineMemory.noBunkerExempt then
+        self.cropLoss = 0
+        return 0
+    end
     local baseLoss = self:calculateCropLoss()
     local settingsAddedLoss = self.settingsLoss or 0
-    local totalLoss = baseLoss + settingsAddedLoss
+
+    -- EN: LATERAL SLOPE LOSS: Grain slides off the cleaning sieves when the combine tilts sideways.
+    --     Loss starts beyond 5° of roll and is capped at 10% (equivalent to extreme hillside work).
+    -- UA: ВТРАТИ НА СХИЛІ: Зерно сповзає з очисних решіт при боковому нахилі комбайна.
+    --     Втрати починаються понад 5° крену та обмежені 10% (відповідає екстремальній роботі на схилі).
+    local slopeLoss = 0
+    local tilt = self.lateralTiltDeg or 0
+    if tilt > 5.0 then
+        slopeLoss = (tilt - 5.0) * 0.5  -- EN: 0.5% per degree beyond 5° / UA: 0.5% за кожен градус понад 5°
+        slopeLoss = math.min(slopeLoss, 10.0)
+    end
+
+    local totalLoss = baseLoss + settingsAddedLoss + slopeLoss
     totalLoss = math.min(totalLoss, 50)
     self.cropLoss = totalLoss
     return totalLoss

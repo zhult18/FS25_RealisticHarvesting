@@ -1027,6 +1027,33 @@ Funkciók:
             <hu>A KOMBÁJN KRITIKUSAN TÚLTERHELT! Súlyos termésveszteség!</hu>
         </text>
 
+        <text name="rhm_warn_combine_jammed">
+            <en>COMBINE JAMMED! Header stopped. Wait for clearance (8 s).</en>
+            <de>MÄHDRESCHER VERSTOPFT! Header gestoppt. Warte auf Freigabe (8 s).</de>
+            <fr>MOISSONNEUSE BLOQUÉE ! Tête arrêtée. Attendre le dégagement (8 s).</fr>
+            <pl>KOMBAJN ZABLOKOWANY! Żniwnik zatrzymany. Poczekaj na odblokowanie (8 s).</pl>
+            <es>COSECHADORA ATASCADA! Cabezal detenido. Espera el despeje (8 s).</es>
+            <it>MIETITREBBIA INCEPPATA! Testata ferma. Attendere il ripristino (8 s).</it>
+            <cz>KOMBAJN ZASEKNUTÝ! Žací stroj zastaven. Čekejte na uvolnění (8 s).</cz>
+            <br>COLHEITADEIRA EMPERRADA! Plataforma parada. Aguarde a liberação (8 s).</br>
+            <uk>КОМБАЙН ЗАБИТИЙ! Жатка зупинена. Зачекайте відновлення (8 с).</uk>
+            <ru>КОМБАЙН ЗАБИТ! Жатка остановлена. Ожидайте восстановления (8 с).</ru>
+            <hu>A KOMBÁJN ELAKADT! A fej leállva. Várjon a felszabadulásra (8 mp).</hu>
+        </text>
+        <text name="rhm_warn_jam_cleared">
+            <en>Combine jam cleared. Harvesting can resume.</en>
+            <de>Mähdrescher-Verstopfung behoben. Ernte kann fortgesetzt werden.</de>
+            <fr>Bourrage de moissonneuse débloqué. La récolte peut reprendre.</fr>
+            <pl>Zator kombajnu usunięty. Można wznowić zbiory.</pl>
+            <es>Atasco de cosechadora despejado. La cosecha puede reanudarse.</es>
+            <it>Inceppamento mietitrebbia eliminato. La raccolta può riprendere.</it>
+            <cz>Zaseknutí kombajnu odstraněno. Sklizeň může pokračovat.</cz>
+            <br>Travamento da colheitadeira removido. A colheita pode ser retomada.</br>
+            <uk>Закидання комбайна усунуто. Збирання можна продовжувати.</uk>
+            <ru>Засорение комбайна устранено. Можно продолжать уборку.</ru>
+            <hu>A kombájn elakadása megszüntetve. A betakarítás folytatható.</hu>
+        </text>
+
         <text name="rhm_configuration_title">
             <en>RHM Electronics</en>
             <de>RHM Elektronik</de>
