@@ -608,7 +608,9 @@ function RHM_LoadCalculator:calculateEngineLoad(vehicle)
     end
 
     -- EN: LATERAL TILT: Store combine roll angle so calculateTotalCropLoss can apply slope losses.
-    -- UA: БОКОВИЙ НАХИЛ: Зберігаємо кут крену комбайна щоб calculateTotalCropLoss міг застосовувати втрати на схилах.
+    --     In GIANTS Engine, getRotation returns (rx=pitch, ry=yaw, rz=roll). rz is the side-slope tilt
+    --     — positive when tilting left, negative when tilting right. We use the absolute value.
+    -- UA: БОКОВИЙ НАХИЛ: Зберігаємо кут крену (rz=roll у GIANTS Engine) для розрахунку втрат на схилах.
     local vNode = vehicle.components and vehicle.components[1] and vehicle.components[1].node
     if vNode then
         local _, _, rz = getRotation(vNode)

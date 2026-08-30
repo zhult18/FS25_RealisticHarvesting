@@ -403,7 +403,7 @@ function rhm_Combine:onLoad(savegame)
     end
     if not hasMeaningfulTank and spec.combineMemory then
         spec.combineMemory.noBunkerExempt = true
-        rhm_log(string.format("RHM [Combine]: RHM: [OK] No-bunker machine detected (%s) — crop loss disabled.", machineType))
+        rhm_log(string.format("RHM [Combine]: [OK] No-bunker machine detected (%s) — crop loss disabled.", machineType))
     end
 end
 
@@ -1399,12 +1399,24 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
     -- ========================================================================
     if self.isServer then
         local settings = g_realisticHarvestManager and g_realisticHarvestManager.settings
-        local jammingEnabled = settings == nil or (settings.enableJamming ~= false)
+        -- EN: Default to enabled only when settings object is present; nil means the manager
+        --     hasn't loaded yet — don't jam in that case.
+        -- UA: Увімкнено лише коли об'єкт налаштувань присутній.
+        local jammingEnabled = settings ~= nil and (settings.enableJamming ~= false)
 
         if jammingEnabled and machineType ~= "forage" and machineType ~= "cotton" then
             if spec.isJammed then
                 -- EN: Jam recovery countdown — runs even while cutter is off.
+                --     Keep forcing the cutter off until recovery completes so the player
+                --     cannot bypass the jam by manually re-engaging the header.
                 -- UA: Відлік відновлення — продовжується навіть поки жатка вимкнена.
+                --     Жатка примусово залишається вимкненою до завершення відновлення.
+                for cutter, _ in pairs(spec_combine.attachedCutters) do
+                    if cutter ~= self and cutter:getIsTurnedOn() then
+                        cutter:setIsTurnedOn(false, true)
+                    end
+                end
+
                 spec.jamRecoveryTimer = (spec.jamRecoveryTimer or 0) - dt
                 if spec.jamRecoveryTimer <= 0 then
                     spec.isJammed = false
@@ -1416,7 +1428,7 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
                     if isControlledByPlayer and settings and settings.showLoadWarnings then
                         g_currentMission:showBlinkingWarning(g_i18n:getText("rhm_warn_jam_cleared"), 3000)
                     end
-                    rhm_log("RHM [Combine]: RHM: [JAM] Jam cleared — harvesting can resume.")
+                    rhm_log("RHM [Combine]: [JAM] Jam cleared — harvesting can resume.")
                 end
             elseif cutterIsTurnedOn then
                 -- EN: Only build overload time while the cutter is actually working.
@@ -1444,7 +1456,7 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
                         if isControlledByPlayer and settings and settings.showLoadWarnings then
                             g_currentMission:showBlinkingWarning(g_i18n:getText("rhm_warn_combine_jammed"), 5000)
                         end
-                        rhm_log("RHM [Combine]: RHM: [JAM] Combine jammed from sustained overload!")
+                        rhm_log("RHM [Combine]: [JAM] Combine jammed from sustained overload!")
                     end
                 else
                     -- EN: Load below threshold — decay overload counter twice as fast as it builds.
