@@ -1281,9 +1281,12 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
                 rainScale = 1.0  -- Unknown intensity — assume heavy
             end
             if rainScale > 0 then
-                -- EN: Map rain intensity (0–1) to a moisture reading above the default 14% limit.
-                -- UA: Перетворюємо інтенсивність дощу (0–1) у значення вологості вище стандартного ліміту 14%.
-                moisture = 14 + rainScale * 10  -- Range: 14 % (drizzle) → 24 % (heavy rain)
+                -- EN: Map rain intensity (0–1) to moisture above the dry default (~10%).
+                --     Base offset of +6 ensures even light rain raises above the 14% penalty threshold.
+                --     Range: 16 % (drizzle, rainScale≈0) → 24 % (heavy rain, rainScale=1).
+                -- UA: Перетворюємо інтенсивність дощу (0–1) у значення вологості вище сухого ліміту (~10%).
+                --     Базовий офсет +6 гарантує, що навіть слабкий дощ перевищує поріг 14%.
+                moisture = 16 + rainScale * 8  -- Range: 16 % (light rain) → 24 % (heavy rain)
             end
         end
     end
@@ -1404,7 +1407,8 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
         -- UA: Увімкнено лише коли об'єкт налаштувань присутній.
         local jammingEnabled = settings ~= nil and (settings.enableJamming ~= false)
 
-        if jammingEnabled and machineType ~= "forage" and machineType ~= "cotton" then
+        local noBunkerExempt = spec.combineMemory and spec.combineMemory.noBunkerExempt
+        if jammingEnabled and machineType ~= "forage" and machineType ~= "cotton" and not noBunkerExempt then
             if spec.isJammed then
                 -- EN: Jam recovery countdown — runs even while cutter is off.
                 --     Keep forcing the cutter off until recovery completes so the player

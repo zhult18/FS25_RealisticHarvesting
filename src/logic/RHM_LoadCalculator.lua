@@ -595,10 +595,10 @@ function RHM_LoadCalculator:calculateEngineLoad(vehicle)
     local rawAvgMass = (self.loadAccumulatedMass or 0) * (1000 / safeTime) * cropFactor * moistureFactor
 
     -- EN: GRAIN TANK FILL LEVEL PENALTY: A fuller tank means more weight to carry and auger power draw.
-    --     +3% at 80% full, scaling linearly to +8% at 100% full. Forage machines are exempt
-    --     (they have no tank — crop goes directly to the trailer).
+    --     `getCombineFillLevelPercentage` returns 0.0–1.0 (GIANTS standard). Threshold at 0.80 (= 80%),
+    --     scaling linearly: +0% at 80% → +8% at 100% full. Forage machines are exempt (no tank).
     -- UA: ШТРАФ ЗА РІВЕНЬ БУНКЕРА: Важчий бункер = більше навантаження на двигун і шнек вивантаження.
-    --     +3% при 80% повному, лінійно до +8% при 100%. Силосні комбайни звільнені (врожай іде у причеп).
+    --     `getCombineFillLevelPercentage` повертає 0.0–1.0. Поріг 0.80, лінійно до +8% при 1.0.
     local machineTypeForFill = self.combineMemory and self.combineMemory.machineType or "grain"
     if machineTypeForFill ~= "forage" and type(vehicle.getCombineFillLevelPercentage) == "function" then
         local fillPct = vehicle:getCombineFillLevelPercentage() or 0
