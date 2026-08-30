@@ -64,6 +64,21 @@ function RHM_LoadCalculator.new(modDirectory)
     -- UA: Боковий нахил у градусах (оновлюється щотік; використовується для розрахунку втрат на схилах).
     self.lateralTiltDeg = 0
 
+    -- EN: Hardware upgrade bitmask (set by rhm_Combine.onLoad from rhmUpgrade shop config).
+    --     Bit 0 (1)  = Concave Upgrade Kit    — −12% crop resistance factor
+    --     Bit 1 (2)  = High-Capacity Fan       — −15% calibration loss from over-speed fan
+    --     Bit 2 (4)  = Reinforced Feeder House — longer jam threshold (in rhm_Combine)
+    --     Bit 3 (8)  = Grain Tank Extension    — fill-penalty threshold raised 0.80→0.90
+    --     Bit 4 (16) = Moisture-Resistant Sieve — moistureLimit raised by +3 %
+    --     Bit 5 (32) = Stone Guard             — forward-compatible placeholder
+    -- UA: Бітова маска апаратних оновлень (встановлюється з rhm_Combine.onLoad через конфігурацію магазину).
+    self.upgrades = 0
+
+    -- EN: Predictive slope factor set by rhm_Combine when Level 5 electronics are installed.
+    --     Values < 1.0 pre-reduce speed when a significant upslope is detected 12 m ahead.
+    -- UA: Коефіцієнт прогностичного схилу (встановлюється rhm_Combine при рівні електроніки 5+).
+    self.predictiveSlopeFactor = 1.0
+
     rhm_log("RHM [RHM_LoadCalculator]: RHM: RHM_LoadCalculator initialized")
     
     return self
@@ -561,6 +576,12 @@ function RHM_LoadCalculator:calculateEngineLoad(vehicle)
         rhm_log(string.format("RHM [RHM_LoadCalculator]: RHM DEBUG: [INPUT] %s (%s). Final Factor: %.3f", mode, currentFruitTypeName, cropFactor))
     end
     
+    -- EN: CONCAVE UPGRADE KIT: Aftermarket concave reduces crop resistance by 12%.
+    -- UA: КИТ ОНОВЛЕННЯ КОНКАВУ: Покращений конкав зменшує опір культури на 12%.
+    if self.upgrades ~= nil and bit.band(self.upgrades, 1) ~= 0 then
+        cropFactor = cropFactor * 0.88
+    end
+
     -- EN: MOISTURE FACTOR / UA: КОЕФІЦІЄНТ ВОЛОГОСТІ
     local moistureFactor = 1.0
     local rhmSpec = vehicle.spec_rhm_Combine
@@ -573,6 +594,12 @@ function RHM_LoadCalculator:calculateEngineLoad(vehicle)
             if RHM_CombineSettingsDatabase.templates and RHM_CombineSettingsDatabase.templates[tName] and RHM_CombineSettingsDatabase.templates[tName].moistureLimit then
                 moistureLimit = RHM_CombineSettingsDatabase.templates[tName].moistureLimit
             end
+        end
+
+        -- EN: MOISTURE-RESISTANT SIEVE PACK: Coated sieves tolerate +3 % higher moisture before penalty.
+        -- UA: ПАКЕТ ВОЛОГОСТІЙКИХ РЕШІТ: Покриті решета витримують на +3% більшу вологість без штрафу.
+        if self.upgrades ~= nil and bit.band(self.upgrades, 16) ~= 0 then
+            moistureLimit = moistureLimit + 3
         end
         
         local machineType = self.combineMemory and self.combineMemory.machineType or "grain"
@@ -602,8 +629,11 @@ function RHM_LoadCalculator:calculateEngineLoad(vehicle)
     local machineTypeForFill = self.combineMemory and self.combineMemory.machineType or "grain"
     if machineTypeForFill ~= "forage" and type(vehicle.getCombineFillLevelPercentage) == "function" then
         local fillPct = vehicle:getCombineFillLevelPercentage() or 0
-        if fillPct > 0.80 then
-            rawAvgMass = rawAvgMass * (1.0 + (fillPct - 0.80) * 0.40)  -- max +8% at 100%
+        -- EN: GRAIN TANK EXTENSION KIT raises the threshold from 80% to 90% (larger effective capacity).
+        -- UA: КИТ РОЗШИРЕННЯ БУНКЕРА підвищує поріг з 80% до 90%.
+        local fillThreshold = (self.upgrades ~= nil and bit.band(self.upgrades, 8) ~= 0) and 0.90 or 0.80
+        if fillPct > fillThreshold then
+            rawAvgMass = rawAvgMass * (1.0 + (fillPct - fillThreshold) * 0.40)  -- max +8% at 100%
         end
     end
 
@@ -696,6 +726,15 @@ function RHM_LoadCalculator:calculateSpeedLimit(vehicle)
     step = math.max(-2.5, math.min(0.8, step))
     
     self.speedLimit = self.speedLimit + step
+
+    -- EN: LEVEL 5 — PREDICTIVE TERRAIN MODULE: Pre-reduce speed when a significant upslope is
+    --     detected ahead of the machine. The factor is set each tick by rhm_Combine.onUpdateTick.
+    -- UA: РІВЕНЬ 5 — МОДУЛЬ ПРОГНОСТИЧНОГО РЕЛЬЄФУ: Заздалегідь знижуємо швидкість при виявленні
+    --     підйому попереду машини. Коефіцієнт встановлюється щотіку rhm_Combine.onUpdateTick.
+    local pFactor = self.predictiveSlopeFactor or 1.0
+    if pFactor < 1.0 then
+        self.speedLimit = self.speedLimit * pFactor
+    end
 
     -- EN: Clamp speed within safe bounds
     -- UA: Обмеження швидкості: не менше 4 км/год і не більше оригінального ліміту гри.
@@ -827,6 +866,13 @@ function RHM_LoadCalculator:calculateTotalCropLoss()
     end
     local baseLoss = self:calculateCropLoss()
     local settingsAddedLoss = self.settingsLoss or 0
+
+    -- EN: HIGH-CAPACITY FAN ASSEMBLY: Reduces calibration-induced loss from fan over-speed by 15%.
+    --     Represents a fan that tolerates higher RPM without blowing grain through.
+    -- UA: ВЕНТИЛЯТОР ПІДВИЩЕНОЇ ПРОДУКТИВНОСТІ: Зменшує втрати від надмірної швидкості вентилятора на 15%.
+    if self.upgrades ~= nil and bit.band(self.upgrades, 2) ~= 0 then
+        settingsAddedLoss = settingsAddedLoss * 0.85
+    end
 
     -- EN: LATERAL SLOPE LOSS: Grain slides off the cleaning sieves when the combine tilts sideways.
     --     Loss starts beyond 5° of roll and is capped at 10% (equivalent to extreme hillside work).

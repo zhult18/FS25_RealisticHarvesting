@@ -251,7 +251,20 @@ function rhm_Combine:onLoad(savegame)
         pkgLevel = tonumber(self.configurations["rhmPackage"]) or 1
     end
     spec.packageLevel = pkgLevel
-    rhm_log(string.format("RHM [Combine]: RHM: Installed Package Level: %d", pkgLevel))
+    rhm_log(string.format("RHM [Combine]: Installed Package Level: %d", pkgLevel))
+
+    -- EN: Read the hardware upgrade bitmask from the shop configuration.
+    --     Bit 0 (1)  = Concave Upgrade Kit    Bit 1 (2)  = High-Capacity Fan
+    --     Bit 2 (4)  = Reinforced Feeder House Bit 3 (8)  = Grain Tank Extension Kit
+    --     Bit 4 (16) = Moisture-Resistant Sieve Bit 5 (32) = Stone Guard
+    -- UA: Зчитуємо бітову маску апаратних оновлень з конфігурації магазину.
+    local upgradeMask = 0
+    if self.configurations and self.configurations["rhmUpgrade"] then
+        upgradeMask = tonumber(self.configurations["rhmUpgrade"]) or 0
+    end
+    spec.upgrades = upgradeMask
+    spec.loadCalculator.upgrades = upgradeMask
+    rhm_log(string.format("RHM [Combine]: Hardware Upgrade Mask: %d", upgradeMask))
     
     -- EN: Detect machine type from FS25 specialization signals (verified from log analysis).
     --     Grain:  allowThreshingDuringRain=false and strawEffects.n>0
@@ -350,7 +363,8 @@ function rhm_Combine:onLoad(savegame)
         recommendedSpeed = 0,  -- EN: Updated by server tick, synced to clients / UA: Оновлюється сервером, синхронізується на клієнти
         overloadLevel = 0,     -- EN: 0=normal, 1=HIGH (120%+), 2=CRITICAL (150%+) — synced for warning display / UA: 0=норма, 1=ВИСОКЕ (120%+), 2=КРИТИЧНЕ (150%+)
         moisture = 0,          -- EN: Grain moisture (%) / UA: Вологість зерна (%)
-        isJammed = false       -- EN: Combine jam state synced to clients / UA: Стан закидання синхронізований на клієнти
+        isJammed = false,      -- EN: Combine jam state synced to clients / UA: Стан закидання синхронізований на клієнти
+        jamRisk = 0.0          -- EN: 0–1 fraction of jam threshold elapsed (Level 6 Jam Guard HUD) / UA: 0–1 частка порогу закидання (HUD рівня 6)
     }
     
     -- Лічильник для збереження площі з addCutterArea
@@ -1438,9 +1452,12 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
                 -- EN: Only build overload time while the cutter is actually working.
                 -- UA: Відлік перевантаження накопичується лише поки жатка реально працює.
                 local engineLoadPct = spec.loadCalculator:getEngineLoad()
+                -- EN: REINFORCED FEEDER HOUSE: extends jam threshold from 7 s to 10 s.
+                -- UA: ПОСИЛЕНИЙ ЖИВИЛЬНИК: збільшує поріг закидання з 7 с до 10 с.
+                local jamThresholdMs = (bit.band(spec.upgrades or 0, 4) ~= 0) and 10000 or 7000
                 if engineLoadPct > 110 then
                     spec.overloadDuration = (spec.overloadDuration or 0) + dt
-                    if spec.overloadDuration >= 7000 then
+                    if spec.overloadDuration >= jamThresholdMs then
                         -- EN: Jam! Force cutter off and start recovery countdown.
                         -- UA: Закидання! Вимикаємо жатку і запускаємо відлік відновлення.
                         spec.isJammed = true
@@ -1470,7 +1487,50 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
             end
         end
     end
+    -- ===== END COMBINE JAMMING =====
+
     -- ========================================================================
+    -- LEVEL 5 — PREDICTIVE TERRAIN MODULE: Sample terrain 12 m ahead of the
+    --   combine. If a significant upslope is detected, pre-reduce the speed
+    --   limit so the engine doesn't spike into overload at the crest.
+    -- LEVEL 6 — JAM GUARD: Track jam risk (0–1) for the HUD bar so the player
+    --   sees the overload counter filling up before a jam triggers.
+    -- ========================================================================
+    if self.isServer then
+        local pkgLvl = spec.packageLevel or 1
+
+        -- Level 5: predictive terrain pre-adjustment
+        if pkgLvl >= 5 and cutterIsTurnedOn then
+            local node = self.components and self.components[1] and self.components[1].node
+            if node and g_currentMission and g_currentMission.terrainRootNode then
+                local dx, _, dz = localDirectionToWorld(node, 0, 0, -1)  -- forward in local space is -Z
+                local cx, cy, cz = getWorldTranslation(node)
+                local tx, tz = cx + dx * 12, cz + dz * 12
+                local th = getTerrainHeightAtWorldPos(g_currentMission.terrainRootNode, tx, 0, tz)
+                local slopeDiff = th - cy  -- positive = uphill ahead
+                local pFactor = 1.0
+                if slopeDiff > 2.0 then
+                    pFactor = 0.85  -- EN: Steep upslope → pre-reduce speed 15% / UA: Крутий підйом → -15% швидкості
+                elseif slopeDiff > 1.0 then
+                    pFactor = 0.92  -- EN: Mild upslope → pre-reduce speed 8% / UA: Помірний підйом → -8%
+                end
+                spec.loadCalculator.predictiveSlopeFactor = pFactor
+            end
+        else
+            spec.loadCalculator.predictiveSlopeFactor = 1.0
+        end
+
+        -- Level 6: jam risk fraction for HUD bar (0 = safe, 1 = jam about to trigger)
+        if spec.data then
+            if pkgLvl >= 6 then
+                local jamThreshMs = (bit.band(spec.upgrades or 0, 4) ~= 0) and 10000 or 7000
+                spec.data.jamRisk = math.min(1.0, (spec.overloadDuration or 0) / jamThreshMs)
+            else
+                spec.data.jamRisk = 0.0
+            end
+        end
+    end
+    -- ===== END LEVEL 5/6 =====
 
     -- EN: MULTIPLAYER: Throttled dirty flag raising — only sync when data has changed significantly
     --     or at least once per second. Sensitivity thresholds reduce network traffic.

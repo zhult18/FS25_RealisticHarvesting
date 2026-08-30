@@ -373,6 +373,7 @@ function RHMCombineCalibrationGUI:draw()
                        + ui.lineHeight        -- crop row
                        + (sectionsShown * ui.sectionGap)
                        + (numParams * ui.lineHeight)
+                       + (ui.lineHeight * 4.0)  -- upgrades panel (section + 2 rows + separator)
                        + (ui.lineHeight * 2.0)  -- action buttons
                        + ui.margin * 3.2      -- precise bottom padding
 
@@ -719,7 +720,81 @@ function RHMCombineCalibrationGUI:draw()
     self:drawRect(x + ui.margin, cy, w - ui.margin * 2, 0.001, ui.colors.separator)
     cy = cy - ui.margin * 0.6
 
-    -- ── Action buttons ──────────────────────────────────────────────────────
+    -- ── Installed Upgrades Panel ─────────────────────────────────────────────
+    -- EN: Show the electronics package level and any installed hardware upgrades.
+    --     Read-only info section so players can see what they bought.
+    -- UA: Показуємо рівень пакету електроніки та встановлені апаратні оновлення.
+    do
+        local upgSpec = spec
+        local upgPkg = upgSpec and (upgSpec.packageLevel or 1) or 1
+        local upgMask = upgSpec and (upgSpec.upgrades or 0) or 0
+
+        -- Electronics package name table (1-6)
+        local pkgNames = {
+            g_i18n:hasText("rhm_package_standard")  and g_i18n:getText("rhm_package_standard")  or "Standard",
+            g_i18n:hasText("rhm_package_sensor")     and g_i18n:getText("rhm_package_sensor")     or "Sensor Kit",
+            g_i18n:hasText("rhm_package_yield")      and g_i18n:getText("rhm_package_yield")      or "Yield Monitor",
+            g_i18n:hasText("rhm_package_opti")       and g_i18n:getText("rhm_package_opti")       or "Opti-Harvest AI",
+            g_i18n:hasText("rhm_package_terrain")    and g_i18n:getText("rhm_package_terrain")    or "Predictive Terrain",
+            g_i18n:hasText("rhm_package_jamguard")   and g_i18n:getText("rhm_package_jamguard")   or "Jam Guard",
+        }
+        local pkgLabel = pkgNames[math.max(1, math.min(6, upgPkg))] or "Standard"
+
+        -- Section label
+        cy = cy - ui.lineHeight * 0.6
+        setTextAlignment(RenderText.ALIGN_LEFT)
+        setTextBold(true)
+        setTextColor(0.62, 0.48, 0.20, 1.0)  -- amber
+        renderText(x + ui.margin, cy, ui.fontSize * 0.78,
+            (g_i18n:hasText("rhm_section_upgrades") and g_i18n:getText("rhm_section_upgrades") or "INSTALLED UPGRADES"))
+        setTextBold(false)
+        cy = cy - ui.lineHeight * 0.8
+
+        -- Electronics row
+        setTextAlignment(RenderText.ALIGN_LEFT)
+        setTextColor(0.70, 0.70, 0.70, 1.0)
+        renderText(x + ui.margin, cy, ui.fontSize * 0.80,
+            (g_i18n:hasText("rhm_upgrades_electronics") and g_i18n:getText("rhm_upgrades_electronics") or "Electronics:"))
+        setTextAlignment(RenderText.ALIGN_RIGHT)
+        setTextColor(0.91, 0.87, 0.78, 1.0)
+        renderText(x + w - ui.margin, cy, ui.fontSize * 0.80, string.format("Lv.%d — %s", upgPkg, pkgLabel))
+        cy = cy - ui.lineHeight * 0.8
+
+        -- Hardware upgrades row
+        local hwBits = {
+            {bit = 1,  key = "rhm_upgrade_concave",    fallback = "Concave Kit"},
+            {bit = 2,  key = "rhm_upgrade_fan",        fallback = "Fan Assembly"},
+            {bit = 4,  key = "rhm_upgrade_feeder",     fallback = "Feeder House"},
+            {bit = 8,  key = "rhm_upgrade_tank",       fallback = "Tank Extension"},
+            {bit = 16, key = "rhm_upgrade_sieve",      fallback = "Sieve Pack"},
+            {bit = 32, key = "rhm_upgrade_stoneguard", fallback = "Stone Guard"},
+        }
+        local installed = {}
+        for _, upg in ipairs(hwBits) do
+            if bit.band(upgMask, upg.bit) ~= 0 then
+                local name = g_i18n:hasText(upg.key) and g_i18n:getText(upg.key) or upg.fallback
+                table.insert(installed, name)
+            end
+        end
+
+        setTextAlignment(RenderText.ALIGN_LEFT)
+        setTextColor(0.70, 0.70, 0.70, 1.0)
+        renderText(x + ui.margin, cy, ui.fontSize * 0.80,
+            (g_i18n:hasText("rhm_upgrades_hardware") and g_i18n:getText("rhm_upgrades_hardware") or "Hardware:"))
+        setTextAlignment(RenderText.ALIGN_RIGHT)
+        if #installed == 0 then
+            setTextColor(0.45, 0.45, 0.45, 1.0)
+            renderText(x + w - ui.margin, cy, ui.fontSize * 0.80,
+                g_i18n:hasText("rhm_upgrade_none") and g_i18n:getText("rhm_upgrade_none") or "None")
+        else
+            setTextColor(0.40, 0.85, 0.40, 1.0)
+            renderText(x + w - ui.margin, cy, ui.fontSize * 0.80, table.concat(installed, ", "))
+        end
+        cy = cy - ui.lineHeight * 0.5
+
+        self:drawRect(x + ui.margin, cy, w - ui.margin * 2, 0.001, ui.colors.separator)
+        cy = cy - ui.margin * 0.4
+    end
     -- Row 1: Load Preset | Save Profile
     cy = cy - ui.lineHeight * 1.0
     local btnWidth = (w - ui.margin * 2.5 - 0.008) / 2
