@@ -1662,6 +1662,7 @@ function rhm_Combine:onWriteStream(streamId, connection)
         streamWriteUInt8(streamId, 0)   -- overloadLevel
         streamWriteFloat32(streamId, 0) -- moisture
         streamWriteBool(streamId, false) -- isJammed
+        streamWriteFloat32(streamId, 0) -- jamRisk
         -- RHM_CombineMemory: write defaults
         streamWriteUInt8(streamId, 50)  -- fan
         streamWriteUInt8(streamId, 50)  -- rotor
@@ -1683,8 +1684,7 @@ function rhm_Combine:onWriteStream(streamId, connection)
     streamWriteUInt8(streamId, spec.data.overloadLevel or 0)
     streamWriteFloat32(streamId, spec.data.moisture or 0)
     streamWriteBool(streamId, spec.data.isJammed or false)
-    
-    -- RHM_CombineMemory settings (FIX 4: sync on initial connect)
+    streamWriteFloat32(streamId, spec.data.jamRisk or 0)
     local mem = spec.combineMemory
     if mem then
         streamWriteUInt8(streamId, mem.currentSettings.fan or 50)
@@ -1719,7 +1719,7 @@ function rhm_Combine:onReadStream(streamId, connection)
         streamReadUInt8(streamId)   -- overloadLevel
         streamReadFloat32(streamId) -- moisture
         streamReadBool(streamId)    -- isJammed
-        -- RHM_CombineMemory defaults (skip)
+        streamReadFloat32(streamId) -- jamRisk
         streamReadUInt8(streamId)
         streamReadUInt8(streamId)
         streamReadUInt8(streamId)
@@ -1744,8 +1744,7 @@ function rhm_Combine:onReadStream(streamId, connection)
     spec.data.overloadLevel = streamReadUInt8(streamId)
     spec.data.moisture = streamReadFloat32(streamId)
     spec.data.isJammed = streamReadBool(streamId)
-    
-    -- RHM_CombineMemory settings
+    spec.data.jamRisk  = streamReadFloat32(streamId)
     local fan = streamReadUInt8(streamId)
     local rotor = streamReadUInt8(streamId)
     local upperSieve = streamReadUInt8(streamId)
@@ -1793,6 +1792,7 @@ function rhm_Combine:onReadUpdateStream(streamId, timestamp, connection)
             spec.data.overloadLevel = streamReadUInt8(streamId)
             spec.data.moisture = streamReadFloat32(streamId)
             spec.data.isJammed = streamReadBool(streamId)
+            spec.data.jamRisk  = streamReadFloat32(streamId)
         end
 
         if hasSettingsUpdate then
@@ -1846,6 +1846,7 @@ function rhm_Combine:onWriteUpdateStream(streamId, connection, dirtyMask)
             streamWriteUInt8(streamId, data.overloadLevel or 0)
             streamWriteFloat32(streamId, data.moisture or 0)
             streamWriteBool(streamId, data.isJammed or false)
+            streamWriteFloat32(streamId, data.jamRisk or 0)
         end
 
         if hasSettingsUpdate then
