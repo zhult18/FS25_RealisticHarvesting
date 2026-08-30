@@ -208,19 +208,20 @@ function RHMSettingsUI.inject(settings)
     if cropLossOpt and cropLossOpt.setDisabled then cropLossOpt:setDisabled(not isAdmin) end
     RHMSettingsUI.cropLossOption = cropLossOpt
 
-    if RHM_MoistureAdapter and RHM_MoistureAdapter.isActive then
-        local moistureEnableOpt = addBinaryRow(settingsPage, gameLayout, "moisture_enable", "rhm_moisture_enable_short", "rhm_moisture_enable_long",
-            settings.enableMoisture,
-            function(val)
-                if not settings:canChangeServerSettings() then return end
-                settings.enableMoisture = val; settings:save()
-                if g_currentMission.missionDynamicInfo.isMultiplayer and RHM_SettingsSync then
-                    RHM_SettingsSync:sendToClients(settings)
-                end
-            end)
-        if moistureEnableOpt and moistureEnableOpt.setDisabled then moistureEnableOpt:setDisabled(not isAdmin) end
-        RHMSettingsUI.moistureEnableOption = moistureEnableOpt
-    end
+    -- EN: Always show moisture toggle — works with both the external Moisture System mod
+    --     (ozz) and the native rain fallback introduced in this mod.
+    -- UA: Завжди показувати перемикач вологості — працює і з зовнішнім модом, і з нативним дощем.
+    local moistureEnableOpt = addBinaryRow(settingsPage, gameLayout, "moisture_enable", "rhm_moisture_enable_short", "rhm_moisture_enable_long",
+        settings.enableMoisture,
+        function(val)
+            if not settings:canChangeServerSettings() then return end
+            settings.enableMoisture = val; settings:save()
+            if g_currentMission.missionDynamicInfo.isMultiplayer and RHM_SettingsSync then
+                RHM_SettingsSync:sendToClients(settings)
+            end
+        end)
+    if moistureEnableOpt and moistureEnableOpt.setDisabled then moistureEnableOpt:setDisabled(not isAdmin) end
+    RHMSettingsUI.moistureEnableOption = moistureEnableOpt
 
     -- === SECTION: Visuals / HUD ===
     addSection(settingsPage, "rhm_section_visuals", generalLayout)
@@ -243,10 +244,8 @@ function RHMSettingsUI.inject(settings)
     RHMSettingsUI.cropLossVisOption = addBinaryRow(settingsPage, generalLayout, "show_croploss", "rhm_show_croploss_short", "rhm_show_croploss_long",
         settings.showCropLoss, function(val) settings.showCropLoss = val; settings:save() end)
 
-    if RHM_MoistureAdapter and RHM_MoistureAdapter.isActive then
-        RHMSettingsUI.moistureVisOption = addBinaryRow(settingsPage, generalLayout, "show_moisture", "rhm_show_moisture_short", "rhm_show_moisture_long",
-            settings.showMoisture, function(val) settings.showMoisture = val; settings:save() end)
-    end
+    RHMSettingsUI.moistureVisOption = addBinaryRow(settingsPage, generalLayout, "show_moisture", "rhm_show_moisture_short", "rhm_show_moisture_long",
+        settings.showMoisture, function(val) settings.showMoisture = val; settings:save() end)
 
     RHMSettingsUI.loadWarnOption = addBinaryRow(settingsPage, generalLayout, "show_loadwarn", "rhm_show_load_warn_short", "rhm_show_load_warn_long",
         settings.showLoadWarnings, function(val) settings.showLoadWarnings = val; settings:save() end)

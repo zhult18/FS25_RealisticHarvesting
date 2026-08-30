@@ -13,7 +13,7 @@ function RHM_MoistureAdapter.initialize()
         rhm_log("[OK] RHM_MoistureAdapter: External 'Moisture System' mod detected.")
     else
         RHM_MoistureAdapter.isActive = false
-        rhm_log("[OK] RHM_MoistureAdapter: External 'Moisture System' mod not found. Moisture features disabled.")
+        rhm_log("[OK] RHM_MoistureAdapter: External 'Moisture System' mod not found. Using native rain fallback for moisture.")
     end
 end
 

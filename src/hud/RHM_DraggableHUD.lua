@@ -343,7 +343,7 @@ function RHMDraggableHUD:drawContent()
         packageLevel = self.vehicle.spec_rhm_Combine.packageLevel or 1
     end
     
-    if self.settings.showMoisture and RHM_MoistureAdapter and RHM_MoistureAdapter.isActive and packageLevel >= 3 then
+    if self.settings.showMoisture and packageLevel >= 3 then
         local mVal = self.data.moisture or 0
         local moistureStr = string.format("%.1f%%", mVal)
         if mVal <= 0.1 then moistureStr = "N/A" end
@@ -438,7 +438,7 @@ function RHMDraggableHUD:updateSize()
     if self.settings.showYield then rowCount = rowCount + 1 end
     if self.settings.showProductivity then rowCount = rowCount + 1 end
     
-    if self.settings.showMoisture and RHM_MoistureAdapter and RHM_MoistureAdapter.isActive and packageLevel >= 3 then 
+    if self.settings.showMoisture and packageLevel >= 3 then 
         rowCount = rowCount + 1 
     end
     
