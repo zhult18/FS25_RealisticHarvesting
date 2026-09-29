@@ -21,7 +21,9 @@ RHMSettingsManager.SERVER_SETTINGS = {
     "difficultyLoss",
     "enableSpeedLimit",
     "enableCropLoss",
-    "enableIndependentLaunch"
+    "enableIndependentLaunch",
+    "enableMoisture",
+    "enableJamming"
 }
 
 -- EN: List of client-side setting keys (personal, per-player, HUD-related).
@@ -53,6 +55,8 @@ RHMSettingsManager.defaultConfig = {
     enableSpeedLimit = true,
     enableCropLoss = false,
     enableIndependentLaunch = true,
+    enableMoisture = true,
+    enableJamming = true,
     hudOffsetX = 0,
     hudOffsetY = 350,
     unitSystem = 1

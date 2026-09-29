@@ -1027,6 +1027,33 @@ Funkciók:
             <hu>A KOMBÁJN KRITIKUSAN TÚLTERHELT! Súlyos termésveszteség!</hu>
         </text>
 
+        <text name="rhm_warn_combine_jammed">
+            <en>COMBINE JAMMED! Header stopped. Wait for clearance (8 s).</en>
+            <de>MÄHDRESCHER VERSTOPFT! Header gestoppt. Warte auf Freigabe (8 s).</de>
+            <fr>MOISSONNEUSE BLOQUÉE ! Tête arrêtée. Attendre le dégagement (8 s).</fr>
+            <pl>KOMBAJN ZABLOKOWANY! Żniwnik zatrzymany. Poczekaj na odblokowanie (8 s).</pl>
+            <es>¡COSECHADORA ATASCADA! Cabezal detenido. Espera el despeje (8 s).</es>
+            <it>MIETITREBBIA INCEPPATA! Testata ferma. Attendere il ripristino (8 s).</it>
+            <cz>KOMBAJN ZASEKNUTÝ! Žací stroj zastaven. Čekejte na uvolnění (8 s).</cz>
+            <br>COLHEITADEIRA EMPERRADA! Plataforma parada. Aguarde a liberação (8 s).</br>
+            <uk>КОМБАЙН ЗАБИТИЙ! Жатка зупинена. Зачекайте відновлення (8 с).</uk>
+            <ru>КОМБАЙН ЗАБИТ! Жатка остановлена. Ожидайте восстановления (8 с).</ru>
+            <hu>A KOMBÁJN ELAKADT! A fej leállva. Várjon a felszabadulásra (8 mp).</hu>
+        </text>
+        <text name="rhm_warn_jam_cleared">
+            <en>Combine jam cleared. Harvesting can resume.</en>
+            <de>Mähdrescher-Verstopfung behoben. Ernte kann fortgesetzt werden.</de>
+            <fr>Bourrage de moissonneuse débloqué. La récolte peut reprendre.</fr>
+            <pl>Zator kombajnu usunięty. Można wznowić zbiory.</pl>
+            <es>Atasco de cosechadora despejado. La cosecha puede reanudarse.</es>
+            <it>Inceppamento mietitrebbia eliminato. La raccolta può riprendere.</it>
+            <cz>Zaseknutí kombajnu odstraněno. Sklizeň může pokračovat.</cz>
+            <br>Travamento da colheitadeira removido. A colheita pode ser retomada.</br>
+            <uk>Закидання комбайна усунуто. Збирання можна продовжувати.</uk>
+            <ru>Засорение комбайна устранено. Можно продолжать уборку.</ru>
+            <hu>A kombájn elakadása megszüntetve. A betakarítás folytatható.</hu>
+        </text>
+
         <text name="rhm_configuration_title">
             <en>RHM Electronics</en>
             <de>RHM Elektronik</de>
@@ -1109,6 +1136,174 @@ Funkciók:
             <uk>Потребує пакету Опті-Гарвест AI (Рівень 4) в магазині.</uk>
             <ru>Требуется пакет Опти-Гарвест AI (Уровень 4) в магазине.</ru>
             <hu>Opti-Harvest AI csomag szükséges (4. szint).</hu>
+        </text>
+
+        <text name="rhm_package_terrain">
+            <en>Predictive Terrain Module</en>
+            <de>Predictive Terrain Modul</de>
+            <fr>Module Terrain Prédictif</fr>
+            <pl>Moduł Predykcji Terenu</pl>
+            <es>Módulo Terreno Predictivo</es>
+            <it>Modulo Terreno Predittivo</it>
+            <cz>Prediktivní Terénní Modul</cz>
+            <br>Módulo Terreno Preditivo</br>
+            <uk>Прогностичний Модуль Рельєфу</uk>
+            <ru>Модуль предиктивного рельефа</ru>
+            <hu>Prediktív Terepmodul</hu>
+        </text>
+
+        <text name="rhm_package_jamguard">
+            <en>Jam Guard</en>
+            <de>Jam Guard</de>
+            <fr>Jam Guard</fr>
+            <pl>Jam Guard</pl>
+            <es>Jam Guard</es>
+            <it>Jam Guard</it>
+            <cz>Jam Guard</cz>
+            <br>Jam Guard</br>
+            <uk>Захист від Закидання</uk>
+            <ru>Защита от забивания</ru>
+            <hu>Elakadásvédő</hu>
+        </text>
+
+        <text name="rhm_upgrade_title">
+            <en>RHM Hardware Upgrades</en>
+            <de>RHM Hardware-Upgrades</de>
+            <fr>Améliorations Matérielles RHM</fr>
+            <pl>Ulepszenia Sprzętu RHM</pl>
+            <es>Mejoras de Hardware RHM</es>
+            <it>Aggiornamenti Hardware RHM</it>
+            <cz>RHM Hardware Upgrady</cz>
+            <br>Upgrades de Hardware RHM</br>
+            <uk>Апаратні Оновлення RHM</uk>
+            <ru>Аппаратные обновления RHM</ru>
+            <hu>RHM Hardverfrissítések</hu>
+        </text>
+
+        <text name="rhm_upgrade_none">
+            <en>None</en>
+            <de>Keine</de>
+            <fr>Aucun</fr>
+            <pl>Brak</pl>
+            <es>Ninguno</es>
+            <it>Nessuno</it>
+            <cz>Žádný</cz>
+            <br>Nenhum</br>
+            <uk>Відсутні</uk>
+            <ru>Нет</ru>
+            <hu>Nincs</hu>
+        </text>
+
+        <text name="rhm_upgrade_concave">
+            <en>Concave Kit</en>
+            <de>Dreschkorb-Kit</de>
+            <fr>Kit Concave</fr>
+            <pl>Zestaw Klejonki</pl>
+            <es>Kit de Cóncavo</es>
+            <it>Kit Barca</it>
+            <cz>Sada Koše</cz>
+            <br>Kit de Côncavo</br>
+            <uk>Підбарабанний Комплект</uk>
+            <ru>Комплект деки</ru>
+            <hu>Kosárszett</hu>
+        </text>
+
+        <text name="rhm_upgrade_fan">
+            <en>Fan Assembly</en>
+            <de>Gebläse-Upgrade</de>
+            <fr>Bloc Ventilateur</fr>
+            <pl>Ulepszenie Wentylatora</pl>
+            <es>Conjunto de Ventilador</es>
+            <it>Gruppo Ventilatore</it>
+            <cz>Upgrade Ventilátoru</cz>
+            <br>Conjunto de Ventilador</br>
+            <uk>Вентиляторний Блок</uk>
+            <ru>Модуль вентилятора</ru>
+            <hu>Ventilátorcsere</hu>
+        </text>
+
+        <text name="rhm_upgrade_feeder">
+            <en>Feeder House</en>
+            <de>Schrägförderer</de>
+            <fr>Tablier Renforcé</fr>
+            <pl>Wzmocniony Podajnik</pl>
+            <es>Alimentador Reforzado</es>
+            <it>Elevatore Rinforzato</it>
+            <cz>Zesilovač Podavače</cz>
+            <br>Alimentador Reforçado</br>
+            <uk>Похилий Транспортер</uk>
+            <ru>Усиленная наклонная камера</ru>
+            <hu>Erősített Terítőszalag</hu>
+        </text>
+
+        <text name="rhm_upgrade_sieve">
+            <en>Sieve Pack</en>
+            <de>Siebpaket</de>
+            <fr>Pack Grilles</fr>
+            <pl>Zestaw Sit</pl>
+            <es>Paquete Cribas</es>
+            <it>Kit Crivelli</it>
+            <cz>Sada Sít</cz>
+            <br>Kit de Peneiras</br>
+            <uk>Пакет Решіт</uk>
+            <ru>Комплект решёт</ru>
+            <hu>Szitakészlet</hu>
+        </text>
+
+        <text name="rhm_upgrade_stoneguard">
+            <en>Stone Guard</en>
+            <de>Steinschutz</de>
+            <fr>Garde-Pierre</fr>
+            <pl>Ochrona przed Kamieniami</pl>
+            <es>Protector de Piedras</es>
+            <it>Protezione Pietre</it>
+            <cz>Ochrana před Kameny</cz>
+            <br>Proteção contra Pedras</br>
+            <uk>Захист від Каміння</uk>
+            <ru>Защита от камней</ru>
+            <hu>Kővédő</hu>
+        </text>
+
+        <text name="rhm_section_upgrades">
+            <en>INSTALLED UPGRADES</en>
+            <de>INSTALLIERTE UPGRADES</de>
+            <fr>AMÉLIORATIONS INSTALLÉES</fr>
+            <pl>ZAINSTALOWANE ULEPSZENIA</pl>
+            <es>MEJORAS INSTALADAS</es>
+            <it>AGGIORNAMENTI INSTALLATI</it>
+            <cz>NAINSTALOVANÉ UPGRADY</cz>
+            <br>MELHORIAS INSTALADAS</br>
+            <uk>ВСТАНОВЛЕНІ ОНОВЛЕННЯ</uk>
+            <ru>УСТАНОВЛЕННЫЕ ОБНОВЛЕНИЯ</ru>
+            <hu>TELEPÍTETT FRISSÍTÉSEK</hu>
+        </text>
+
+        <text name="rhm_upgrades_electronics">
+            <en>Electronics:</en>
+            <de>Elektronik:</de>
+            <fr>Électronique:</fr>
+            <pl>Elektronika:</pl>
+            <es>Electrónica:</es>
+            <it>Elettronica:</it>
+            <cz>Elektronika:</cz>
+            <br>Eletrônica:</br>
+            <uk>Електроніка:</uk>
+            <ru>Электроника:</ru>
+            <hu>Elektronika:</hu>
+        </text>
+
+        <text name="rhm_upgrades_hardware">
+            <en>Hardware:</en>
+            <de>Hardware:</de>
+            <fr>Matériel:</fr>
+            <pl>Sprzęt:</pl>
+            <es>Hardware:</es>
+            <it>Hardware:</it>
+            <cz>Hardware:</cz>
+            <br>Hardware:</br>
+            <uk>Обладнання:</uk>
+            <ru>Оборудование:</ru>
+            <hu>Hardver:</hu>
         </text>
         <text name="rhm_help_title">
             <en>

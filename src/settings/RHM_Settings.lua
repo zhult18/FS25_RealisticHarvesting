@@ -45,6 +45,7 @@ function RHMSettings.new(manager)
     self.enableSpeedLimit = true
     self.enableCropLoss = true
     self.enableMoisture = true
+    self.enableJamming = true    -- EN: Combine jamming when overloaded for >7 s / UA: Закидання комбайна при тривалому перевантаженні
     self.showHUD = true
     self.showYield = true
     self.showSpeedometer = true
@@ -208,6 +209,7 @@ function RHMSettings:resetToDefaults()
     self.enableSpeedLimit = true
     self.enableCropLoss = true
     self.enableMoisture = true
+    self.enableJamming = true
     self.showHUD = true
     self.showYield = true
     self.showLoad = true

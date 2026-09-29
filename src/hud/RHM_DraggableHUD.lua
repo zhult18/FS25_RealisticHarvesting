@@ -27,7 +27,8 @@ function RHMDraggableHUD.new(modDirectory, settings)
         tonPerHour = 0,
         litersPerHour = 0,
         recommendedSpeed = 0,
-        moisture = 0
+        moisture = 0,
+        jamRisk = 0.0
     }
 
     self.width = 0.11
@@ -189,6 +190,7 @@ function RHMDraggableHUD:update(dt)
     self.data.litersPerHour    = spec.data.litersPerHour or 0
     self.data.recommendedSpeed = spec.data.recommendedSpeed or 0
     self.data.moisture         = spec.data.moisture or 0
+    self.data.jamRisk          = spec.data.jamRisk or 0
     self.data.speed            = vehicle:getLastSpeed() or 0
 
     if self.dragging then
@@ -343,7 +345,7 @@ function RHMDraggableHUD:drawContent()
         packageLevel = self.vehicle.spec_rhm_Combine.packageLevel or 1
     end
     
-    if self.settings.showMoisture and RHM_MoistureAdapter and RHM_MoistureAdapter.isActive and packageLevel >= 3 then
+    if self.settings.showMoisture and packageLevel >= 3 then
         local mVal = self.data.moisture or 0
         local moistureStr = string.format("%.1f%%", mVal)
         if mVal <= 0.1 then moistureStr = "N/A" end
@@ -357,6 +359,24 @@ function RHMDraggableHUD:drawContent()
 
         self:drawRow(iconX, textX, textY, iconWidth, iconHeight, textSize, "moisture", moistureStr, mVal, r, g, b)
         textY = textY - lineHeight
+    end
+
+    -- EN: JAM GUARD row (Level 6 electronics): progress bar showing how close the combine is
+    --     to jamming. Green → yellow → red as overload accumulates. Hidden at 0% risk.
+    -- UA: Рядок JAM GUARD (рівень 6): прогрес-бар що показує наближення до закидання.
+    do
+        local spec6 = self.vehicle and self.vehicle.spec_rhm_Combine
+        local pkgLvl6 = spec6 and (spec6.packageLevel or 1) or 1
+        local risk = self.data.jamRisk or 0
+        if pkgLvl6 >= 6 and risk > 0.0 then
+            local riskStr = string.format("%d%%", math.floor(risk * 100))
+            local r, g, b = 0.20, 0.80, 0.20
+            if risk > 0.75 then     r, g, b = 0.89, 0.29, 0.29
+            elseif risk > 0.45 then r, g, b = 0.91, 0.78, 0.25
+            end
+            self:drawRow(iconX, textX, textY, iconWidth, iconHeight, textSize, "special", riskStr, risk, r, g, b)
+            textY = textY - lineHeight
+        end
     end
 
     -- EN: Row 4 — Crop Loss. Skipped entirely for forage harvesters (no grain losses on choppers).
@@ -438,8 +458,14 @@ function RHMDraggableHUD:updateSize()
     if self.settings.showYield then rowCount = rowCount + 1 end
     if self.settings.showProductivity then rowCount = rowCount + 1 end
     
-    if self.settings.showMoisture and RHM_MoistureAdapter and RHM_MoistureAdapter.isActive and packageLevel >= 3 then 
+    if self.settings.showMoisture and packageLevel >= 3 then 
         rowCount = rowCount + 1 
+    end
+
+    -- EN: Jam Guard row visible only when Level 6 electronics are installed and risk > 0.
+    -- UA: Рядок Jam Guard видимий лише при рівні 6 і ненульовому ризику.
+    if packageLevel >= 6 and (self.data.jamRisk or 0) > 0 then
+        rowCount = rowCount + 1
     end
     
     -- EN: Crop Loss row is not shown for forage harvesters / Low packages.

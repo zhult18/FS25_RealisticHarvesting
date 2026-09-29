@@ -251,7 +251,20 @@ function rhm_Combine:onLoad(savegame)
         pkgLevel = tonumber(self.configurations["rhmPackage"]) or 1
     end
     spec.packageLevel = pkgLevel
-    rhm_log(string.format("RHM [Combine]: RHM: Installed Package Level: %d", pkgLevel))
+    rhm_log(string.format("RHM [Combine]: Installed Package Level: %d", pkgLevel))
+
+    -- EN: Read the hardware upgrade bitmask from the shop configuration.
+    --     Bit 0 (1)  = Concave Upgrade Kit    Bit 1 (2)  = High-Capacity Fan
+    --     Bit 2 (4)  = Reinforced Feeder House
+    --     Bit 4 (16) = Moisture-Resistant Sieve Bit 5 (32) = Stone Guard
+    -- UA: Зчитуємо бітову маску апаратних оновлень з конфігурації магазину.
+    local upgradeMask = 0
+    if self.configurations and self.configurations["rhmUpgrade"] then
+        upgradeMask = tonumber(self.configurations["rhmUpgrade"]) or 0
+    end
+    spec.upgrades = upgradeMask
+    spec.loadCalculator.upgrades = upgradeMask
+    rhm_log(string.format("RHM [Combine]: Hardware Upgrade Mask: %d", upgradeMask))
     
     -- EN: Detect machine type from FS25 specialization signals (verified from log analysis).
     --     Grain:  allowThreshingDuringRain=false and strawEffects.n>0
@@ -349,7 +362,9 @@ function rhm_Combine:onLoad(savegame)
         yield = 0,
         recommendedSpeed = 0,  -- EN: Updated by server tick, synced to clients / UA: Оновлюється сервером, синхронізується на клієнти
         overloadLevel = 0,     -- EN: 0=normal, 1=HIGH (120%+), 2=CRITICAL (150%+) — synced for warning display / UA: 0=норма, 1=ВИСОКЕ (120%+), 2=КРИТИЧНЕ (150%+)
-        moisture = 0           -- EN: Grain moisture (%) / UA: Вологість зерна (%)
+        moisture = 0,          -- EN: Grain moisture (%) / UA: Вологість зерна (%)
+        isJammed = false,      -- EN: Combine jam state synced to clients / UA: Стан закидання синхронізований на клієнти
+        jamRisk = 0.0          -- EN: 0–1 fraction of jam threshold elapsed (Level 6 Jam Guard HUD) / UA: 0–1 частка порогу закидання (HUD рівня 6)
     }
     
     -- Лічильник для збереження площі з addCutterArea
@@ -379,6 +394,31 @@ function rhm_Combine:onLoad(savegame)
     
     -- TEST: Прапорець для показу тестового повідомлення
     spec.testMessageShown = false
+
+    -- EN: Combine jamming state — tracks sustained overload and blocks harvesting during recovery.
+    -- UA: Стан закидання комбайна — відстежує тривале перевантаження і блокує збирання під час відновлення.
+    spec.overloadDuration = 0   -- EN: Accumulated ms of load > 110% / UA: Накопичені мс навантаження > 110%
+    spec.isJammed = false        -- EN: True while the combine is jammed / UA: true поки комбайн закинутий
+    spec.jamRecoveryTimer = 0   -- EN: Countdown (ms) until jam clears / UA: Відлік (мс) до виходу із закидання
+
+    -- EN: No-bunker detection: machines that transfer crop directly to a trailer (no on-board tank)
+    --     should be exempt from crop loss since losing grain has no meaning for them.
+    -- UA: Визначення відсутності бункера: машини без власного бункера (передають врожай прямо у причеп)
+    --     звільняються від штрафів за втрати зерна.
+    local hasMeaningfulTank = false
+    local fillUnitsCheck = self:getFillUnits()
+    if fillUnitsCheck then
+        for _, fu in ipairs(fillUnitsCheck) do
+            if (fu.capacity or 0) > 100 then
+                hasMeaningfulTank = true
+                break
+            end
+        end
+    end
+    if not hasMeaningfulTank and spec.combineMemory then
+        spec.combineMemory.noBunkerExempt = true
+        rhm_log(string.format("RHM [Combine]: [OK] No-bunker machine detected (%s) — crop loss disabled.", machineType))
+    end
 end
 
 -- EN: Override for addFillUnitFillLevel — tracks actual liters added to the bunker (hopper).
@@ -1239,6 +1279,32 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
         end
     end
 
+    -- EN: NATIVE RAIN FALLBACK: When no external Moisture System mod is installed, derive a
+    --     representative moisture value from the FS25 native weather state.
+    --     Active rain → crops become harder to thresh (moisture ≈ 18–22%).
+    -- UA: РЕЗЕРВНИЙ НАТИВНИЙ ДОЩ: Якщо зовнішній мод Moisture System не встановлений,
+    --     отримуємо орієнтовне значення вологості з нативного стану погоди FS25.
+    if moisture == 0 and g_realisticHarvestManager.settings.enableMoisture then
+        local env = g_currentMission and g_currentMission.environment
+        if env and cutterIsTurnedOn then
+            local rainScale = 0
+            -- FS25 exposes rain intensity via environment.weather or a simple isRaining flag
+            if env.weather and type(env.weather.getRainFallBuffer) == "function" then
+                rainScale = env.weather:getRainFallBuffer() or 0
+            elseif env.isRaining then
+                rainScale = 1.0  -- Unknown intensity — assume heavy
+            end
+            if rainScale > 0 then
+                -- EN: Map rain intensity (0–1) to moisture above the dry default (~10%).
+                --     Base offset of +6 ensures even light rain raises above the 14% penalty threshold.
+                --     Range: 16 % (drizzle, rainScale≈0) → 24 % (heavy rain, rainScale=1).
+                -- UA: Перетворюємо інтенсивність дощу (0–1) у значення вологості вище сухого ліміту (~10%).
+                --     Базовий офсет +6 гарантує, що навіть слабкий дощ перевищує поріг 14%.
+                moisture = 16 + rainScale * 8  -- Range: 16 % (light rain) → 24 % (heavy rain)
+            end
+        end
+    end
+
     -- EN: Update HUD live data table from RHM_LoadCalculator outputs.
     -- UA: Оновлюємо таблицю живих даних HUD з виводів RHM_LoadCalculator.
     if spec.data then
@@ -1342,7 +1408,130 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
         end
     end
     -- === END OVERLOAD WARNING ===
-    
+
+    -- ========================================================================
+    -- COMBINE JAMMING: When load stays above 110% for 7 s the combine jams.
+    --   The header is forced off and the machine needs 8 s to clear before
+    --   harvesting can resume.  Forage and cotton harvesters are exempt.
+    -- ========================================================================
+    if self.isServer then
+        local settings = g_realisticHarvestManager and g_realisticHarvestManager.settings
+        -- EN: Default to enabled only when settings object is present; nil means the manager
+        --     hasn't loaded yet — don't jam in that case.
+        -- UA: Увімкнено лише коли об'єкт налаштувань присутній.
+        local jammingEnabled = settings ~= nil and (settings.enableJamming ~= false)
+
+        local noBunkerExempt = spec.combineMemory and spec.combineMemory.noBunkerExempt
+        if jammingEnabled and machineType ~= "forage" and machineType ~= "cotton" and not noBunkerExempt then
+            if spec.isJammed then
+                -- EN: Jam recovery countdown — runs even while cutter is off.
+                --     Keep forcing the cutter off until recovery completes so the player
+                --     cannot bypass the jam by manually re-engaging the header.
+                -- UA: Відлік відновлення — продовжується навіть поки жатка вимкнена.
+                --     Жатка примусово залишається вимкненою до завершення відновлення.
+                for cutter, _ in pairs(spec_combine.attachedCutters) do
+                    if cutter ~= self and cutter:getIsTurnedOn() then
+                        cutter:setIsTurnedOn(false, true)
+                    end
+                end
+
+                spec.jamRecoveryTimer = (spec.jamRecoveryTimer or 0) - dt
+                if spec.jamRecoveryTimer <= 0 then
+                    spec.isJammed = false
+                    spec.overloadDuration = 0
+                    if spec.data then spec.data.isJammed = false end
+                    self:raiseDirtyFlags(spec.dataDirtyFlag)
+
+                    local isControlledByPlayer = type(self.getIsControlled) == "function" and self:getIsControlled()
+                    if isControlledByPlayer and settings and settings.showLoadWarnings then
+                        g_currentMission:showBlinkingWarning(g_i18n:getText("rhm_warn_jam_cleared"), 3000)
+                    end
+                    rhm_log("RHM [Combine]: [JAM] Jam cleared — harvesting can resume.")
+                end
+            elseif cutterIsTurnedOn then
+                -- EN: Only build overload time while the cutter is actually working.
+                -- UA: Відлік перевантаження накопичується лише поки жатка реально працює.
+                local engineLoadPct = spec.loadCalculator:getEngineLoad()
+                -- EN: REINFORCED FEEDER HOUSE: extends jam threshold from 7 s to 10 s.
+                -- UA: ПОСИЛЕНИЙ ЖИВИЛЬНИК: збільшує поріг закидання з 7 с до 10 с.
+                local jamThresholdMs = (bit.band(spec.upgrades or 0, 4) ~= 0) and 10000 or 7000
+                if engineLoadPct > 110 then
+                    spec.overloadDuration = (spec.overloadDuration or 0) + dt
+                    if spec.overloadDuration >= jamThresholdMs then
+                        -- EN: Jam! Force cutter off and start recovery countdown.
+                        -- UA: Закидання! Вимикаємо жатку і запускаємо відлік відновлення.
+                        spec.isJammed = true
+                        spec.overloadDuration = 0
+                        spec.jamRecoveryTimer = 8000  -- 8 seconds recovery
+
+                        for cutter, _ in pairs(spec_combine.attachedCutters) do
+                            if cutter ~= self then
+                                cutter:setIsTurnedOn(false, true)
+                            end
+                        end
+
+                        if spec.data then spec.data.isJammed = true end
+                        self:raiseDirtyFlags(spec.dataDirtyFlag)
+
+                        local isControlledByPlayer = type(self.getIsControlled) == "function" and self:getIsControlled()
+                        if isControlledByPlayer and settings and settings.showLoadWarnings then
+                            g_currentMission:showBlinkingWarning(g_i18n:getText("rhm_warn_combine_jammed"), 5000)
+                        end
+                        rhm_log("RHM [Combine]: [JAM] Combine jammed from sustained overload!")
+                    end
+                else
+                    -- EN: Load below threshold — decay overload counter twice as fast as it builds.
+                    -- UA: Навантаження нижче порогу — відлік зменшується вдвічі швидше ніж зростає.
+                    spec.overloadDuration = math.max(0, (spec.overloadDuration or 0) - dt * 2)
+                end
+            end
+        end
+    end
+    -- ===== END COMBINE JAMMING =====
+
+    -- ========================================================================
+    -- LEVEL 5 — PREDICTIVE TERRAIN MODULE: Sample terrain 12 m ahead of the
+    --   combine. If a significant upslope is detected, pre-reduce the speed
+    --   limit so the engine doesn't spike into overload at the crest.
+    -- LEVEL 6 — JAM GUARD: Track jam risk (0–1) for the HUD bar so the player
+    --   sees the overload counter filling up before a jam triggers.
+    -- ========================================================================
+    if self.isServer then
+        local pkgLvl = spec.packageLevel or 1
+
+        -- Level 5: predictive terrain pre-adjustment
+        if pkgLvl >= 5 and cutterIsTurnedOn then
+            local node = self.components and self.components[1] and self.components[1].node
+            if node and g_currentMission and g_currentMission.terrainRootNode then
+                local dx, _, dz = localDirectionToWorld(node, 0, 0, -1)  -- forward in local space is -Z
+                local cx, cy, cz = getWorldTranslation(node)
+                local tx, tz = cx + dx * 12, cz + dz * 12
+                local th = getTerrainHeightAtWorldPos(g_currentMission.terrainRootNode, tx, 0, tz)
+                local slopeDiff = th - cy  -- positive = uphill ahead
+                local pFactor = 1.0
+                if slopeDiff > 2.0 then
+                    pFactor = 0.85  -- EN: Steep upslope → pre-reduce speed 15% / UA: Крутий підйом → -15% швидкості
+                elseif slopeDiff > 1.0 then
+                    pFactor = 0.92  -- EN: Mild upslope → pre-reduce speed 8% / UA: Помірний підйом → -8%
+                end
+                spec.loadCalculator.predictiveSlopeFactor = pFactor
+            end
+        else
+            spec.loadCalculator.predictiveSlopeFactor = 1.0
+        end
+
+        -- Level 6: jam risk fraction for HUD bar (0 = safe, 1 = jam about to trigger)
+        if spec.data then
+            if pkgLvl >= 6 then
+                local jamThreshMs = (bit.band(spec.upgrades or 0, 4) ~= 0) and 10000 or 7000
+                spec.data.jamRisk = math.min(1.0, (spec.overloadDuration or 0) / jamThreshMs)
+            else
+                spec.data.jamRisk = 0.0
+            end
+        end
+    end
+    -- ===== END LEVEL 5/6 =====
+
     -- EN: MULTIPLAYER: Throttled dirty flag raising — only sync when data has changed significantly
     --     or at least once per second. Sensitivity thresholds reduce network traffic.
     -- UA: МУЛЬТИПЛЕЕР: Тротлінговий підйом dirty flag — синхронізуємо лише коли дані суттєво змінились
@@ -1368,6 +1557,7 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
                 elseif math.abs((data.yield or 0) - (last.yield or 0)) > 0.1 then hasSignificantChange = true
                 elseif data.overloadLevel ~= last.overloadLevel then hasSignificantChange = true
                 elseif math.abs((data.moisture or 0) - (last.moisture or 0)) > 0.5 then hasSignificantChange = true
+                elseif data.isJammed ~= last.isJammed then hasSignificantChange = true
                 end
             end
             
@@ -1380,6 +1570,7 @@ function rhm_Combine:onUpdateTick(dt, isActiveForInput, isActiveForInputIgnoreSe
                 spec.lastSyncedData.yield = data.yield
                 spec.lastSyncedData.overloadLevel = data.overloadLevel
                 spec.lastSyncedData.moisture = data.moisture
+                spec.lastSyncedData.isJammed = data.isJammed
                 
                 self:raiseDirtyFlags(spec.dataDirtyFlag)
             end
@@ -1470,6 +1661,8 @@ function rhm_Combine:onWriteStream(streamId, connection)
         streamWriteFloat32(streamId, 0) -- yield
         streamWriteUInt8(streamId, 0)   -- overloadLevel
         streamWriteFloat32(streamId, 0) -- moisture
+        streamWriteBool(streamId, false) -- isJammed
+        streamWriteFloat32(streamId, 0) -- jamRisk
         -- RHM_CombineMemory: write defaults
         streamWriteUInt8(streamId, 50)  -- fan
         streamWriteUInt8(streamId, 50)  -- rotor
@@ -1490,8 +1683,8 @@ function rhm_Combine:onWriteStream(streamId, connection)
     streamWriteFloat32(streamId, spec.data.yield or 0)
     streamWriteUInt8(streamId, spec.data.overloadLevel or 0)
     streamWriteFloat32(streamId, spec.data.moisture or 0)
-    
-    -- RHM_CombineMemory settings (FIX 4: sync on initial connect)
+    streamWriteBool(streamId, spec.data.isJammed or false)
+    streamWriteFloat32(streamId, spec.data.jamRisk or 0)
     local mem = spec.combineMemory
     if mem then
         streamWriteUInt8(streamId, mem.currentSettings.fan or 50)
@@ -1525,7 +1718,8 @@ function rhm_Combine:onReadStream(streamId, connection)
         streamReadFloat32(streamId) -- yield
         streamReadUInt8(streamId)   -- overloadLevel
         streamReadFloat32(streamId) -- moisture
-        -- RHM_CombineMemory defaults (skip)
+        streamReadBool(streamId)    -- isJammed
+        streamReadFloat32(streamId) -- jamRisk
         streamReadUInt8(streamId)
         streamReadUInt8(streamId)
         streamReadUInt8(streamId)
@@ -1549,8 +1743,8 @@ function rhm_Combine:onReadStream(streamId, connection)
     spec.data.yield = streamReadFloat32(streamId)
     spec.data.overloadLevel = streamReadUInt8(streamId)
     spec.data.moisture = streamReadFloat32(streamId)
-    
-    -- RHM_CombineMemory settings
+    spec.data.isJammed = streamReadBool(streamId)
+    spec.data.jamRisk  = streamReadFloat32(streamId)
     local fan = streamReadUInt8(streamId)
     local rotor = streamReadUInt8(streamId)
     local upperSieve = streamReadUInt8(streamId)
@@ -1597,6 +1791,8 @@ function rhm_Combine:onReadUpdateStream(streamId, timestamp, connection)
             spec.data.yield = streamReadFloat32(streamId)
             spec.data.overloadLevel = streamReadUInt8(streamId)
             spec.data.moisture = streamReadFloat32(streamId)
+            spec.data.isJammed = streamReadBool(streamId)
+            spec.data.jamRisk  = streamReadFloat32(streamId)
         end
 
         if hasSettingsUpdate then
@@ -1649,6 +1845,8 @@ function rhm_Combine:onWriteUpdateStream(streamId, connection, dirtyMask)
             streamWriteFloat32(streamId, data.yield or 0)
             streamWriteUInt8(streamId, data.overloadLevel or 0)
             streamWriteFloat32(streamId, data.moisture or 0)
+            streamWriteBool(streamId, data.isJammed or false)
+            streamWriteFloat32(streamId, data.jamRisk or 0)
         end
 
         if hasSettingsUpdate then
